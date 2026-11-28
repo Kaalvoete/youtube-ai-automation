@@ -5,6 +5,7 @@
 
 # YouTube credentials
 youtube_credentials.json
+youtube_token.json
 credentials.json
 
 # Python
@@ -68,3 +69,9 @@ htmlcov/
 # OS
 .DS_Store
 Thumbs.db
+
+# Scheduler state and auto-generated topics
+config/prompts_auto.txt
+# Music files (keep the folder)
+assets/music/*
+!assets/music/README.txt

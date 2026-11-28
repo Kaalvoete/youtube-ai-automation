@@ -1,140 +1,94 @@
 #!/usr/bin/env python3
 """
-Daily Scheduler - Automatically generates and uploads videos daily
+Daily Scheduler - picks the next topic and produces + uploads videos on a timer.
+
+Topics come from config/prompts.txt in order, skipping ones already made
+(tracked in logs/videos.jsonl). When the list runs out and AUTO_TOPICS=true,
+Claude writes fresh topics into config/prompts_auto.txt.
 """
 
 import os
-import schedule
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
+from typing import List, Optional
+
+import schedule
 from dotenv import load_dotenv
 
 load_dotenv()
 
+PROMPT_FILE = Path("config/prompts.txt")
+AUTO_FILE = Path("config/prompts_auto.txt")
+
+
+def _read_topics(path: Path) -> List[str]:
+    if not path.exists():
+        return []
+    topics = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        # Accept "Type | Topic | Duration" or a plain topic per line
+        parts = [p.strip() for p in line.split("|")]
+        topics.append(parts[1] if len(parts) >= 2 else parts[0])
+    return topics
+
+
+def formats_from_env() -> List[str]:
+    raw = os.getenv("FORMATS", "short,long")
+    fmts = [f.strip().lower() for f in raw.split(",") if f.strip()]
+    fmts = ["short" if f.startswith("short") else "long" for f in fmts]
+    return fmts or ["short", "long"]
+
+
 class VideoScheduler:
-    """
-    Schedules daily video generation and upload
-    """
-    
     def __init__(self):
-        self.upload_time = os.getenv("DAILY_UPLOAD_TIME", "09:00")
-        self.videos_per_day = int(os.getenv("VIDEOS_PER_DAY", "2"))
-        self.prompt_file = "config/prompts.txt"
-        self.current_prompt_index = 0
-    
+        times = os.getenv("UPLOAD_TIMES") or os.getenv("DAILY_UPLOAD_TIME", "09:00")
+        self.times = [t.strip() for t in times.split(",") if t.strip()]
+        self.formats = formats_from_env()
+        self.auto_topics = os.getenv("AUTO_TOPICS", "true").lower() == "true"
+
+    def next_topic(self) -> Optional[str]:
+        from scripts.pipeline import past_titles
+
+        done = {t.lower() for t in past_titles()}
+        for topic in _read_topics(PROMPT_FILE) + _read_topics(AUTO_FILE):
+            if topic.lower() not in done:
+                return topic
+
+        if not self.auto_topics:
+            return None
+
+        print("Topic list used up - asking the AI for new topics...")
+        from scripts.script_generator import ScriptGenerator
+        fresh = ScriptGenerator().generate_topics(15, avoid=list(done))
+        fresh = [t for t in fresh if t.lower() not in done]
+        if not fresh:
+            return None
+        with open(AUTO_FILE, "a", encoding="utf-8") as f:
+            f.write("".join(f"{t}\n" for t in fresh))
+        return fresh[0]
+
+    def run_once(self, upload: bool = True):
+        from scripts.pipeline import produce
+
+        print(f"\n📹 Run started {datetime.now():%Y-%m-%d %H:%M:%S}")
+        topic = self.next_topic()
+        if not topic:
+            print("❌ No topics left. Add lines to config/prompts.txt or set AUTO_TOPICS=true.")
+            return
+        try:
+            produce(topic, self.formats, upload=upload)
+        except Exception as e:
+            print(f"❌ Run failed: {e}")
+
     def schedule_daily_uploads(self):
-        """
-        Schedule daily video generation and upload
-        """
-        print(f"\n🎬 Scheduling {self.videos_per_day} videos daily at {self.upload_time}")
-        
-        # Schedule uploads at specified time
-        for i in range(self.videos_per_day):
-            schedule.every().day.at(self.upload_time).do(self.generate_and_upload_video)
-        
-        print(f"✅ Scheduler started. {self.videos_per_day} video(s) will upload daily.")
+        for t in self.times:
+            schedule.every().day.at(t).do(self.run_once)
+        print(f"✅ Scheduler started: {', '.join(self.formats)} at {', '.join(self.times)} daily.")
         print("Press Ctrl+C to stop.\n")
-        
-        # Keep scheduler running
         while True:
             schedule.run_pending()
-            time.sleep(60)  # Check every minute
-    
-    def generate_and_upload_video(self):
-        """
-        Main workflow: generate script -> create video -> upload to YouTube
-        """
-        print(f"\n📹 Generating video at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}...\n")
-        
-        try:
-            # Import generators
-            from scripts.script_generator import ScriptGenerator
-            from scripts.video_generator import VideoGenerator
-            from scripts.uploader import YouTubeUploader
-            
-            # Step 1: Get prompt
-            prompt, video_type, duration = self._get_next_prompt()
-            print(f"Prompt: {prompt}")
-            
-            # Step 2: Generate script
-            print("\n[1/4] Generating script...")
-            provider = os.getenv("AI_PROVIDER", "anthropic")
-            generator = ScriptGenerator(api_provider=provider)
-            script = generator.generate_script(prompt, video_type, duration)
-            
-            # Step 3: Create videos
-            print("\n[2/4] Creating videos...")
-            video_gen = VideoGenerator()
-            
-            video_id = datetime.now().strftime("%Y%m%d%H%M%S")
-            
-            if "short" in video_type.lower():
-                shorts_file = video_gen.create_shorts_video(script, video_id)
-            
-            longform_file = video_gen.create_longform_video(script, video_id)
-            
-            # Step 4: Upload to YouTube
-            print("\n[3/4] Uploading to YouTube...")
-            uploader = YouTubeUploader()
-            
-            metadata = {
-                "title": script.get("title", "AI Hack"),
-                "description": script.get("description", "Check out this AI hack!"),
-                "tags": script.get("tags", ["AI", "automation"]),
-                "category_id": "28"
-            }
-            
-            video_id = uploader.upload_video(longform_file, metadata, visibility="public")
-            
-            if video_id:
-                print(f"\n✅ Successfully uploaded! Video ID: {video_id}")
-                self._log_upload(prompt, video_id, longform_file)
-            else:
-                print("❌ Upload failed")
-        
-        except Exception as e:
-            print(f"❌ Error: {e}")
-    
-    def _get_next_prompt(self) -> tuple:
-        """
-        Get next prompt from prompts.txt file
-        """
-        try:
-            with open(self.prompt_file, 'r') as f:
-                lines = [line.strip() for line in f.readlines() 
-                        if line.strip() and not line.startswith('#')]
-            
-            if not lines:
-                return ("AI Automation Hack", "tutorial", "5-min")
-            
-            # Cycle through prompts
-            prompt_line = lines[self.current_prompt_index % len(lines)]
-            self.current_prompt_index += 1
-            
-            # Parse format: "Type | Prompt | Duration"
-            parts = [p.strip() for p in prompt_line.split('|')]
-            
-            video_type = parts[0] if len(parts) > 0 else "tutorial"
-            prompt = parts[1] if len(parts) > 1 else "AI Hack"
-            duration = parts[2] if len(parts) > 2 else "5-min"
-            
-            return (prompt, video_type.lower(), duration)
-        
-        except Exception as e:
-            print(f"Error reading prompts: {e}")
-            return ("AI Automation Hack", "tutorial", "5-min")
-    
-    def _log_upload(self, prompt: str, video_id: str, file_path: str):
-        """
-        Log uploaded video for tracking
-        """
-        log_file = "logs/upload_log.txt"
-        Path("logs").mkdir(exist_ok=True)
-        
-        with open(log_file, 'a') as f:
-            timestamp = datetime.now().isoformat()
-            f.write(f"[{timestamp}] Prompt: {prompt}\n")
-            f.write(f"Video ID: {video_id}\n")
-            f.write(f"File: {file_path}\n")
-            f.write("-" * 80 + "\n")
+            time.sleep(30)

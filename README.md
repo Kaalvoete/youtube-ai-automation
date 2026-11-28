@@ -1,191 +1,106 @@
-# 🎬 AI YouTube Automation System
+# 🎬 Faceless YouTube Channel Generator
 
-**Automated AI & Automation Hacks content generation and upload to YouTube**
+Give it a niche. It writes the script, records the voiceover, generates the visuals, edits the video with captions and music, makes a thumbnail and uploads it. You get a Short and a long-form video every day.
 
-Generate 2+ videos daily with zero manual editing. AI creates scripts, videos, and uploads automatically.
+```
+topic ─► Claude script (scenes) ─► AI voiceover ─► Higgsfield visual per scene
+      ─► captions + music ─► thumbnail ─► YouTube (Short + long-form)
+```
 
-## ✨ Features
+## What you get per topic
 
-- ✅ **AI Script Generation** - Creates engaging, viral-worthy scripts
-- ✅ **Automated Video Creation** - Generates Shorts (60s) + Long-form (3-5 min)
-- ✅ **Auto-Upload to YouTube** - Directly uploads to your channel
-- ✅ **Daily Scheduling** - Runs 24/7 completely automated
-- ✅ **SEO Optimization** - Titles, descriptions, tags, thumbnails
-- ✅ **Zero Manual Work** - Fully hands-off operation
-- ✅ **100% Free** - All APIs have generous free tiers
+| | Short | Long-form |
+|---|---|---|
+| Format | 1080×1920, under 60 s | 1920×1080, about 5 min |
+| Script | hook, 4-6 scenes, loop ending | hook, 12-20 scenes, recap + CTA |
+| Voice | free Edge neural voice, or ElevenLabs | same |
+| Visuals | Higgsfield AI video / images, or free text cards | same |
+| Captions | word-timed, burned in | same |
+| Extras | `#Shorts` tagging | custom thumbnail |
 
-## 🚀 Quick Start
+## Quick start
 
 ```bash
-# 1. Clone repository
 git clone https://github.com/Kaalvoete/youtube-ai-automation.git
 cd youtube-ai-automation
-
-# 2. Setup (interactive configuration)
-python setup.py
-
-# 3. Test the system
-python main.py test
-
-# 4. Create your first video
-python main.py create --prompt "ChatGPT hack to save 5 hours" --upload
-
-# 5. Start daily automation
-python main.py schedule
+pip install -r requirements.txt     # Python 3.10+
+python main.py setup                # writes .env, checks FFmpeg, explains YouTube login
+python main.py test                 # offline: makes output/short_test.mp4 with free tools
 ```
 
-## 📊 What It Does
+You also need [FFmpeg](https://ffmpeg.org/download.html) on your PATH.
 
-### Input
-```
-"ChatGPT hack to save 5 hours per week"
-```
-
-### Output (Automated)
-1. **Script** - Engaging hook, main content, call-to-action
-2. **Videos** - Shorts (60s) + Long-form (5 min)
-3. **Metadata** - SEO title, description, tags
-4. **Upload** - Posts to YouTube automatically
-5. **Schedule** - Ready for next video
-
-## 💻 System Requirements
-
-- Python 3.9+
-- FFmpeg (free, open-source)
-- API Keys (all free tiers)
-
-## 🔑 Free API Setup
-
-### Required
-- **OpenAI API** - Script generation ($5 free credits)
-- **YouTube API** - Upload videos (free)
-- **YouTube Channel** - Your channel to upload to (UCcItHjCePEXykLke8QIhqZQ)
-
-### Optional (Better quality)
-- **ElevenLabs** - Realistic AI voices (10K chars free)
-- **Cohere** - Alternative script generation (free tier)
-
-See `SETUP.md` for detailed instructions.
-
-## 📁 Project Structure
-
-```
-├── main.py                    # CLI entry point
-├── setup.py                   # Configuration wizard
-├── requirements.txt           # Python dependencies
-├── .env.example              # API credentials template
-├── SETUP.md                  # Full setup guide
-│
-├── scripts/
-│   ├── script_generator.py    # AI script creation
-│   ├── video_generator.py     # Video file generation
-│   ├── uploader.py            # YouTube uploader
-│   └── scheduler.py           # Daily automation
-│
-├── config/
-│   ├── config.yml             # Settings (times, niche, etc)
-│   └── prompts.txt            # Daily video prompts (20 ready-to-use)
-│
-└── output/                    # Generated videos (auto-created)
-```
-
-## 🎯 Commands
+## Make videos
 
 ```bash
-# Create a single video
-python main.py create --prompt "Your prompt here" --upload
+# One topic, both formats, keep it private while you check quality
+python main.py create -p "3 free AI tools that replace Photoshop" --upload --visibility private
 
-# Create without uploading (test)
-python main.py create --prompt "Your prompt" 
+# Just a Short, no upload
+python main.py create -p "Automate your inbox with Gmail filters + ChatGPT" --format short
 
-# Start daily scheduler (runs 24/7)
+# Next topic from config/prompts.txt, both formats, upload
+python main.py run-once
+
+# Run every day at UPLOAD_TIMES (leave it running, or use Task Scheduler / cron with run-once)
 python main.py schedule
-
-# Run system tests
-python main.py test
-
-# Configure API keys and settings
-python main.py setup
 ```
 
-## 💰 Cost
+Finished files go to `output/`. Every video is logged in `logs/videos.jsonl`, and the scheduler uses that log so it never repeats a topic.
 
-**$0/month**
+## Keys and costs
 
-- OpenAI: $5 free credits (covers ~500 videos)
-- YouTube API: Unlimited free
-- ElevenLabs: 10,000 characters free (covers ~500 videos)
-- FFmpeg: Open source
-- Storage: Use free tier
+| Service | Needed for | Cost |
+|---|---|---|
+| [Anthropic](https://console.anthropic.com) | scripts and topic ideas | pay per use; the default Haiku model costs a fraction of a cent per script |
+| [Higgsfield](https://console.higgsfield.ai) | AI visuals | credits per clip/image; see below |
+| Edge TTS | voiceover | free, no key |
+| [ElevenLabs](https://elevenlabs.io) | nicer voices (optional) | free tier, then paid |
+| YouTube Data API | uploads | free (daily quota covers about 6 uploads) |
 
-## 📈 Daily Output
+### Controlling Higgsfield spend
 
-With default settings:
-- **2 videos per day** (customizable)
-- **Upload at 9 AM** (customizable)
-- **Mix of Shorts + Long-form** (customizable)
-- **20 pre-made prompts** included (easy to add more)
+`VIDEO_BACKEND` decides what each scene's visual is:
 
-## 🔧 Customization
+- `hybrid` (recommended): AI video for the first `HIGGSFIELD_MAX_CLIPS` scenes, where viewers decide to stay, then AI images with a slow zoom for the rest.
+- `higgsfield`: AI video only. Scenes past `HIGGSFIELD_MAX_CLIPS` reuse earlier clips.
+- `higgsfield-image`: AI images only. The cheapest AI option.
+- `slideshow`: text cards. Free.
 
-### Change Daily Prompts
-Edit `config/prompts.txt`:
+Seedance 2.0 clips are 4-15 seconds, and each clip is sized to its scene's narration. To check what a request costs on your account, POST the same body to `https://api.higgsfield.ai/estimate/<model-id>` (see [billing docs](https://docs.higgsfield.ai/docs/concepts/billing-and-retention.md)). Failed or moderated requests are not charged.
+
+## YouTube upload login (one time)
+
+1. [Google Cloud Console](https://console.cloud.google.com): create a project and enable **YouTube Data API v3**.
+2. Set up the **OAuth consent screen** (External), and add your Google account as a test user.
+3. Go to **Credentials → OAuth client ID → Desktop app**, download the JSON and save it as `youtube_credentials.json` in the project folder.
+4. The first upload opens a browser to sign in. The token is saved to `youtube_token.json`, so later runs need no browser.
+
+Custom thumbnails only work on a [verified channel](https://www.youtube.com/verify). Without one, the video still uploads with YouTube's automatic thumbnail.
+
+## Make it yours
+
+Everything is in `.env`, and `.env.example` documents each setting. The ones that matter most:
+
+- `NICHE`: every script and topic is written for this.
+- `config/prompts.txt`: your topic queue, one per line. With `AUTO_TOPICS=true`, Claude adds new topics when the queue runs out.
+- `TTS_VOICE`: run `edge-tts --list-voices` to hear the options.
+- `VISUAL_STYLE`: added to every visual prompt, for a consistent look.
+- `assets/music/`: drop in royalty-free tracks. One is mixed under each video.
+- `AI_MODEL`: switch to `claude-sonnet-5-5` or `claude-opus-5-5` for better scripts.
+
+## Project layout
+
 ```
-Tool Tutorial | Your prompt here | 5-min
-Life Hack | Another prompt | 3-min-short
+main.py                    CLI: create, run-once, schedule, test, setup
+scripts/pipeline.py        topic -> script -> video -> upload
+scripts/script_generator.py  scene scripts and topic ideas (Claude / OpenAI / Cohere)
+scripts/voiceover.py       Edge TTS or ElevenLabs, with word timings
+scripts/video_generator.py visuals, editing, captions, music, thumbnail
+scripts/uploader.py        YouTube OAuth, upload, thumbnail
+scripts/scheduler.py       daily runs and the topic queue
 ```
 
-### Change Upload Time
-Edit `config/config.yml`:
-```yaml
-upload:
-  time_of_day: "14:00"  # 2 PM instead of 9 AM
-  videos_per_day: 3     # Upload 3 instead of 2
-```
+## Play by YouTube's rules
 
-### Change Video Length
-Edit `.env`:
-```
-VIDEO_LENGTH_SHORTS=60
-VIDEO_LENGTH_LONG=300  # Change to 600 for 10 mins
-```
-
-## 🐛 Troubleshooting
-
-**API key error?**
-- Run `python setup.py` again
-- Check `.env` file has correct keys
-
-**FFmpeg not found?**
-- Install: `brew install ffmpeg` (Mac) or `sudo apt install ffmpeg` (Linux)
-
-**YouTube upload fails?**
-- Verify YouTube API is enabled
-- Check `youtube_credentials.json` exists
-- Confirm channel ID in `.env`
-
-**Module not found?**
-- Run `pip install -r requirements.txt`
-
-## 📊 Getting Views Fast
-
-1. **Trending Niche** - AI & Automation is hot in 2026
-2. **Daily Uploads** - Algorithm loves consistency
-3. **Shorts + Long-form** - YouTube recommends both
-4. **SEO Optimized** - System auto-optimizes titles/tags
-5. **Engaging Scripts** - AI creates viral-worthy content
-
-## 👥 Support
-
-For issues:
-1. Check `SETUP.md` for detailed help
-2. Review `config/config.yml` for all settings
-3. See error logs in `logs/` directory
-
-## 📝 License
-
-MIT - Use freely, modify as needed
-
----
-
-**Ready to start?** See `SETUP.md` for step-by-step instructions! 🚀
+YouTube's monetization policy targets "inauthentic" mass-produced content. Channels that pass review add real value: accurate, specific information and a consistent point of view. Use a good model, check scripts in `--visibility private` before you go fully automatic, and when asked at upload, disclose realistic AI-generated footage in YouTube Studio.
