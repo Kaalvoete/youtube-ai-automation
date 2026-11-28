@@ -1,25 +1,27 @@
-python-dotenv==1.0.0
-requests==2.31.0
-PyYAML==6.0.1
-ffmpeg-python==0.2.1
-Pillow==10.0.0
-moviepy==1.0.3
-click==8.1.7
-schedule==1.2.0
+python-dotenv>=1.0.0
+requests>=2.31.0
+PyYAML>=6.0.1
+Pillow>=10.1.0
+click>=8.1.7
+schedule>=1.2.0
 
 # Anthropic (default provider for script generation)
-anthropic>=0.18.0
+anthropic>=0.60.0
+
+# Higgsfield (AI video clips; optional - falls back to slideshow without HF_KEY)
+higgsfield-client
 
 # OpenAI (optional - alternative script generation)
-openai==1.0.0
+openai>=1.0.0
 
 # YouTube API
-google-auth-oauthlib==1.1.0
-google-auth-httplib2==0.2.0
-google-api-python-client==2.98.0
+google-auth-oauthlib>=1.1.0
+google-auth-httplib2>=0.2.0
+google-api-python-client>=2.98.0
 
 # Alternative APIs (optional)
-cohere==4.21
+cohere>=5.0.0
 
 # Utilities
-python-dateutil==2.8.2
+python-dateutil>=2.8.2
+edge-tts>=7.0.0

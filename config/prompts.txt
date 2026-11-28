@@ -1,7 +1,6 @@
-# Daily AI & Automation Hack Prompts
-# Format: [Video Type] | [Specific Hack/Tool] | [Duration]
-# Video Types: Tool Tutorial, Life Hack, Time-Saving Tip, AI Comparison, Workflow Optimization
-# Duration: 3-min-short OR 5-min
+# Topic queue - the scheduler takes the next topic not made yet.
+# One topic per line. The old "Type | Topic | Duration" format still works;
+# only the topic part is used (FORMATS in .env decides Short / long-form).
 
 Tool Tutorial | ChatGPT Custom Instructions to create your personal AI assistant | 5-min
 Life Hack | Use Zapier to automate your entire email workflow in 10 minutes | 5-min
